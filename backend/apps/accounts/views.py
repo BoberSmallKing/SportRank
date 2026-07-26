@@ -14,7 +14,10 @@ from .serializers import (
     UserRegistrationSerializer, 
     VerifyCodeSerializer, 
     UserProfileSerializer,
-    CustomTokenObtainPairSerializer
+    CustomTokenObtainPairSerializer,
+    ResendCodeSerializer,
+    ForgotPasswordSerializer,
+    ResetPasswordSerializer
 )
 
 User = get_user_model()
@@ -48,6 +51,45 @@ class VerifyCodeView(views.APIView):
         )
 
 
+class ResendCodeView(views.APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        serializer = ResendCodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response(
+            {"message": "Новый код подтверждения успешно отправлен на ваш Email."},
+            status=status.HTTP_200_OK
+        )
+
+class ForgotPasswordView(views.APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        serializer = ForgotPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response(
+            {"message": "Код для сброса пароля отправлен на ваш Email."},
+            status=status.HTTP_200_OK
+        )
+
+class ResetPasswordView(views.APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        serializer = ResetPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response(
+            {"message": "Пароль успешно изменен. Теперь вы можете войти с новым паролем."},
+            status=status.HTTP_200_OK
+        )
+        
 class LoginView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
     permission_classes = [permissions.AllowAny]

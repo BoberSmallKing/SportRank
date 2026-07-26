@@ -187,6 +187,141 @@ class VerifyCodeSerializer(serializers.Serializer):
             "refresh": str(refresh),
         }
 
+class ResendCodeSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+    def validate(self, attrs):
+        email = attrs.get('email')
+
+        try:
+            user = User.objects.get(email=email)
+        except User.DoesNotExist:
+            raise serializers.ValidationError({"email": "Пользователь с таким email не найден."})
+
+        if user.is_active:
+            raise serializers.ValidationError({"email": "Аккаунт уже активирован. Вы можете войти."})
+
+        attrs['user'] = user
+        return attrs
+
+    @transaction.atomic
+    def save(self, **kwargs):
+        user = self.validated_data['user']
+
+        EmailConfirmationCode.objects.filter(user=user).delete()
+
+        confirmation = EmailConfirmationCode.generate_code(user)
+
+        send_mail(
+            subject="Новый код подтверждения",
+            message=(
+                f"Здравствуйте, {user.first_name}!\n\n"
+                f"Ваш новый код для активации аккаунта: {confirmation.code}\n\n"
+                f"Код действителен в течение 15 минут."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+
+        return confirmation
+    
+    
+class ForgotPasswordSerializer(serializers.Serializer):
+    """
+    Сериализатор запроса на сброс пароля. Принимает email и отправляет код.
+    """
+    email = serializers.EmailField()
+
+    def validate_email(self, value):
+        if not User.objects.filter(email=value).exists():
+            raise serializers.ValidationError("Пользователь с таким email не найден.")
+        return value
+
+    @transaction.atomic
+    def save(self, **kwargs):
+        email = self.validated_data['email']
+        user = User.objects.get(email=email)
+
+        # Удаляем предыдущие неиспользованные коды
+        EmailConfirmationCode.objects.filter(user=user).delete()
+
+        # Генерируем новый код
+        confirmation = EmailConfirmationCode.generate_code(user)
+
+        # Отправляем письмо
+        send_mail(
+            subject="Восстановление пароля",
+            message=(
+                f"Здравствуйте, {user.first_name}!\n\n"
+                f"Ваш код для сброса пароля: {confirmation.code}\n\n"
+                f"Код действителен в течение 15 минут.\n"
+                f"Если вы не запрашивали сброс пароля, просто проигнорируйте это письмо."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+
+        return confirmation
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    code = serializers.CharField(max_length=6)
+    new_password = serializers.CharField(
+        write_only=True,
+        validators=[validate_password]
+    )
+    new_password_confirm = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        email = attrs.get('email')
+        code = attrs.get('code')
+        new_password = attrs.get('new_password')
+        new_password_confirm = attrs.get('new_password_confirm')
+
+        # 1. Проверка совпадения паролей
+        if new_password != new_password_confirm:
+            raise serializers.ValidationError(
+                {"new_password": "Пароли не совпадают."}
+            )
+
+        # 2. Проверка пользователя
+        try:
+            user = User.objects.get(email=email)
+        except User.DoesNotExist:
+            raise serializers.ValidationError({"email": "Пользователь с таким email не найден."})
+
+        # 3. Проверка кода
+        confirmation = EmailConfirmationCode.objects.filter(
+            user=user,
+            code=code
+        ).order_by('-created_at').first()
+
+        if not confirmation:
+            raise serializers.ValidationError({"code": "Неверный код подтверждения."})
+
+        if not confirmation.is_valid():
+            raise serializers.ValidationError({"code": "Срок действия кода истек. Запросите новый."})
+
+        attrs['user'] = user
+        return attrs
+
+    def save(self, **kwargs):
+        user = self.validated_data['user']
+        new_password = self.validated_data['new_password']
+
+        # Устанавливаем и хешируем новый пароль
+        user.set_password(new_password)
+        user.save()
+
+        # Удаляем использованный код
+        EmailConfirmationCode.objects.filter(user=user).delete()
+
+        return user    
+
+
 
 class UserProfileSerializer(serializers.ModelSerializer):
     athlete_profile = AthleteProfileSerializer(read_only=True)

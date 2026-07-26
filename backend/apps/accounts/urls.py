@@ -10,6 +10,9 @@ from .views import (
     OrganizerProfileMeView,
     RegionListView,
     CityListView,
+    ResendCodeView,
+    ForgotPasswordView,
+    ResetPasswordView
 )
 
 urlpatterns = [
@@ -18,6 +21,9 @@ urlpatterns = [
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'), 
     path('register/', UserRegisterView.as_view(), name='register'),
     path('verify-code/', VerifyCodeView.as_view(), name='verify-code'),
+    path('resend-code/', ResendCodeView.as_view(), name='resend-code'),
+    path('forgot-password/', ForgotPasswordView.as_view(), name='forgot-password'),
+    path('reset-password/', ResetPasswordView.as_view(), name='reset-password'),
     
     # Profiles
     path('me/', UserProfileView.as_view(), name='user-me'),
