@@ -1,4 +1,4 @@
-import uuid
+import secrets
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.conf import settings
@@ -194,25 +194,22 @@ class CoachProfile(models.Model):
     licence_number = models.CharField(max_length=50, blank=True, verbose_name="Номер тренерской лицензии")
     experience_years = models.PositiveIntegerField(default=0, verbose_name="Стаж работы (лет)")
     
-    COACH_CATEGORY_CHOICES = [
-        ('none', 'Без категории'),
-        ('second', 'Вторая категория'),
-        ('first', 'Первая категория'),
-        ('highest', 'Высшая категория'),
-        ('honored', 'Заслуженный тренер России'),
-    ]
-    category = models.CharField(
-        max_length=20, 
-        choices=COACH_CATEGORY_CHOICES, 
-        default='none', 
-        verbose_name="Тренерская категория"
-    )
+    invite_code = models.CharField(max_length=10, unique=True, blank=True, verbose_name="Промокод для учеников")
 
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         verbose_name = "Профиль тренера"
         verbose_name_plural = "Профили тренеров"
+        
+    def save(self, *args, **kwargs):
+        if not self.invite_code:
+            while True:
+                code = secrets.token_urlsafe(6).upper().replace('-', '').replace('_', '')[:8]
+                if not CoachProfile.objects.filter(invite_code=code).exists():
+                    self.invite_code = code
+                    break
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Тренер: {self.user.full_name}"

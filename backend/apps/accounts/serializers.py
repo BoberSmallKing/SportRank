@@ -27,6 +27,8 @@ class CitySerializer(serializers.ModelSerializer):
 
 class AthleteProfileSerializer(serializers.ModelSerializer):
     rating_points = serializers.IntegerField(read_only=True)
+    
+    coach_info = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = AthleteProfile
@@ -35,13 +37,27 @@ class AthleteProfileSerializer(serializers.ModelSerializer):
             'gender',
             'weight_kg',
             'rating_points',
-            'coach',
+            'coach',        
+            'coach_info',   
             'region',
             'club_name',
+            'created_at',
         )
+        read_only_fields = ('coach', 'created_at')
+
+    def get_coach_info(self, obj):
+        if not obj.coach:
+            return None
+        return {
+            'id': obj.coach.id,
+            'full_name': getattr(obj.coach.user, 'full_name', f"Тренер #{obj.coach.id}"),
+            'club_name': obj.coach.club_name,
+        }
 
 
 class CoachProfileSerializer(serializers.ModelSerializer):
+    invite_code = serializers.CharField(read_only=True)
+    
     class Meta:
         model = CoachProfile
         fields = (
@@ -49,9 +65,27 @@ class CoachProfileSerializer(serializers.ModelSerializer):
             'club_name',
             'licence_number',
             'experience_years',
-            'category',
+            'invite_code',
+            'created_at',
         )
+        read_only_fields = ('created_at',)
 
+
+class AttachCoachSerializer(serializers.Serializer):
+    invite_code = serializers.CharField(
+        max_length=10, 
+        required=True, 
+        help_text="Промокод тренера (например, A4F8K2M1)"
+    )
+
+    def validate_invite_code(self, value):
+        code = value.strip().upper()
+        try:
+            coach = CoachProfile.objects.select_related('user').get(invite_code=code)
+        except CoachProfile.DoesNotExist:
+            raise serializers.ValidationError("Тренер с таким инвайт-кодом не найден.")
+        
+        return coach  
 
 class OrganizerProfileSerializer(serializers.ModelSerializer):
     is_verified_federation = serializers.BooleanField(read_only=True)

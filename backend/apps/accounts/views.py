@@ -1,6 +1,8 @@
 from rest_framework import status, generics, permissions, views
 from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework.views import APIView
 from rest_framework.response import Response
+from rest_framework.exceptions import PermissionDenied
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 
@@ -17,7 +19,8 @@ from .serializers import (
     CustomTokenObtainPairSerializer,
     ResendCodeSerializer,
     ForgotPasswordSerializer,
-    ResetPasswordSerializer
+    ResetPasswordSerializer,
+    AttachCoachSerializer
 )
 
 User = get_user_model()
@@ -114,7 +117,10 @@ class AthleteProfileMeView(generics.RetrieveUpdateAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_object(self):
-        return get_object_or_404(AthleteProfile, user=self.request.user)
+        return get_object_or_404(
+            AthleteProfile.objects.select_related('user', 'coach', 'coach__user'), 
+            user=self.request.user
+        )
 
 
 class CoachProfileMeView(generics.RetrieveUpdateAPIView):
@@ -122,7 +128,43 @@ class CoachProfileMeView(generics.RetrieveUpdateAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_object(self):
-        return get_object_or_404(CoachProfile, user=self.request.user)
+        return get_object_or_404(
+            CoachProfile.objects.select_related('user'), 
+            user=self.request.user
+        )
+
+class LinkCoachView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        # 1. Проверяем, что запрос делает именно спортсмен
+        athlete_profile = getattr(request.user, 'athlete_profile', None)
+        if not athlete_profile:
+            raise PermissionDenied("Только пользователи с профилем спортсмена могут привязывать тренера.")
+
+        # 2. Валидируем инвайт-код через специальный сериализатор
+        serializer = AttachCoachSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        # validate_invite_code возвращает уже найденный объект CoachProfile
+        coach = serializer.validated_data['invite_code']
+
+        # 3. Привязываем тренера и автоматически подтягиваем название клуба (если не заполнено)
+        athlete_profile.coach = coach
+        if not athlete_profile.club_name and coach.club_name:
+            athlete_profile.club_name = coach.club_name
+            
+        athlete_profile.save()
+
+        # 4. Возвращаем обновленные данные спортсмена
+        response_serializer = AthleteProfileSerializer(athlete_profile)
+        return Response(
+            {
+                "message": f"Вы успешно привязаны к тренеру: {getattr(coach.user, 'full_name', coach.id)}",
+                "athlete": response_serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
 
 
 class OrganizerProfileMeView(generics.RetrieveUpdateAPIView):

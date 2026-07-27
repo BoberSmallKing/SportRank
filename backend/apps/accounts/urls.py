@@ -12,7 +12,8 @@ from .views import (
     CityListView,
     ResendCodeView,
     ForgotPasswordView,
-    ResetPasswordView
+    ResetPasswordView,
+    LinkCoachView
 )
 
 urlpatterns = [
@@ -30,6 +31,7 @@ urlpatterns = [
     path('me/athlete/', AthleteProfileMeView.as_view(), name='athlete-me'),
     path('me/coach/', CoachProfileMeView.as_view(), name='coach-me'),
     path('me/organizer/', OrganizerProfileMeView.as_view(), name='organizer-me'),
+    path('me/athlete/link-coach/', LinkCoachView.as_view(), name='link-coach'),
     
     # Handbooks
     path('regions/', RegionListView.as_view(), name='region-list'),
