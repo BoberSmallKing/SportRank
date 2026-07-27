@@ -228,9 +228,6 @@ class ResendCodeSerializer(serializers.Serializer):
     
     
 class ForgotPasswordSerializer(serializers.Serializer):
-    """
-    Сериализатор запроса на сброс пароля. Принимает email и отправляет код.
-    """
     email = serializers.EmailField()
 
     def validate_email(self, value):
