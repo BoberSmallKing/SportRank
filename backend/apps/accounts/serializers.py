@@ -35,11 +35,9 @@ class AthleteProfileSerializer(serializers.ModelSerializer):
         fields = (
             'id',
             'gender',
-            'weight_kg',
             'rating_points',
             'coach',        
             'coach_info',   
-            'region',
             'club_name',
             'created_at',
         )

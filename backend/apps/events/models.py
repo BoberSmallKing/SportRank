@@ -1,6 +1,5 @@
 from django.db import models
-from apps.accounts.models import OrganizerProfile, City
-
+from django.conf import settings
 
 class Sport(models.Model):
     name = models.CharField("Вид спорта", max_length=100, unique=True)
@@ -43,9 +42,9 @@ class CategoryTemplate(models.Model):
 
 
 class Event(models.Model):
-    organizer = models.ForeignKey(OrganizerProfile, on_delete=models.CASCADE, related_name="events")
+    organizer = models.ForeignKey('accounts.OrganizerProfile', on_delete=models.CASCADE, related_name="events")
     sport = models.ForeignKey(Sport, on_delete=models.SET_NULL, null=True, verbose_name="Вид спорта")
-    city = models.ForeignKey(City, on_delete=models.SET_NULL, null=True, verbose_name="Город")
+    city = models.ForeignKey('accounts.City', on_delete=models.SET_NULL, null=True, verbose_name="Город")
     
     title = models.CharField("Название турнира", max_length=200)
     description = models.TextField("Описание", blank=True)
@@ -83,3 +82,82 @@ class EventCategory(models.Model):
     def __str__(self):
         type_display = self.get_weight_type_display().lower()
         return f"{self.age_group_name} ({type_display} {self.weight} кг)"
+    
+
+class Application(models.Model):
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        related_name="applications",
+        verbose_name="Турнир"
+    )
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="applications",
+        verbose_name="Владелец заявки"
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Дата создания"
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True,
+        verbose_name="Дата изменения"
+    )
+
+    class Meta:
+        verbose_name = "Заявка"
+        verbose_name_plural = "Заявки"
+        ordering = ["-created_at"]
+        unique_together = ("event", "owner")
+
+    def __str__(self):
+        return f"{self.owner.full_name} → {self.event.title}"
+
+
+class ApplicationEntry(models.Model):
+    application = models.ForeignKey(
+        Application,
+        on_delete=models.CASCADE,
+        related_name="entries",
+        verbose_name="Заявка"
+    )
+
+    athlete = models.ForeignKey(
+        'accounts.AthleteProfile',
+        on_delete=models.CASCADE,
+        related_name="application_entries",
+        verbose_name="Спортсмен"
+    )
+
+    category = models.ForeignKey(
+        EventCategory,
+        on_delete=models.CASCADE,
+        related_name="application_entries",
+        verbose_name="Категория"
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Дата добавления"
+    )
+
+    class Meta:
+        verbose_name = "Участник заявки"
+        verbose_name_plural = "Участники заявки"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["application", "athlete"],
+                name="unique_athlete_in_application"
+            )
+        ]   
+
+    def __str__(self):
+        return (
+            f"{self.athlete.user.full_name} "
+            f"({self.category})"
+        )

@@ -158,9 +158,16 @@ class AthleteProfile(models.Model):
         choices=[('male', 'Мужской'), ('female', 'Женский')],
         verbose_name="Пол"
     )
-    weight_kg = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, verbose_name="Вес (кг)")    
-    rating_points = models.IntegerField(default=0, verbose_name="Очки рейтинга")
+    preferred_category = models.ForeignKey(
+        'events.CategoryTemplate',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='athletes',
+        verbose_name="Предпочтительная весовая/возрастная категория"
+    )
     
+    rating_points = models.IntegerField(default=0, verbose_name="Очки рейтинга")
     coach = models.ForeignKey(
         'CoachProfile', 
         on_delete=models.SET_NULL, 
@@ -169,7 +176,6 @@ class AthleteProfile(models.Model):
         related_name='athletes',
         verbose_name="Тренер"
     )
-    region = models.CharField(max_length=100, blank=True, verbose_name="Регион (РФ)")
     club_name = models.CharField(max_length=100, blank=True, verbose_name="Спортивный клуб / Школа")
 
     created_at = models.DateTimeField(auto_now_add=True)
